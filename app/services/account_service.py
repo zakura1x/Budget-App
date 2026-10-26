@@ -935,7 +935,11 @@ def _covered_rows(db: Session, cipher: UserCipher, account_id: int, day: date) -
             continue
         if on >= day:
             purchases.append(record.id)
-    rules = [record.id for record in RecurringRuleRepository(db, cipher).list() if record.data.get("account_id") == account_id]
+    # Deleted plans too (fixed 2026-10-23, user: SPayLater's November bill took a
+    # deleted "Papa Box" plan's posted 1,697.33 on top of the typed total). A
+    # deleted plan's posted charges stay (delete_rule), so the app had them.
+    rules = [record.id for record in RecurringRuleRepository(db, cipher).list(include_deleted=True)
+             if record.data.get("account_id") == account_id]
     return sorted(purchases), sorted(rules), sorted(payments)
 
 

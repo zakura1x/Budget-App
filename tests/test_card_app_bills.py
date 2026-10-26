@@ -391,6 +391,19 @@ def test_a_plan_the_cards_app_already_counted_is_not_added_again(session, owner)
     assert bills_of(session, owner)[date(2026, 10, 15)].from_plans == Decimal("100.00")
 
 
+
+def test_a_deleted_plans_posted_charge_the_cards_app_had_is_not_added_again(session, owner):
+    """Reported 2026-10-23: a deleted plan's posted payment was added on top of the typed November bill."""
+    card, food = billed_card(session, owner, bills=False)
+    rule = recurring_service.create_rule(session, owner, {
+        "kind": "installment", "type": "expense", "name": "Papa Box", "account_id": card.id, "category_id": food.id,
+        "frequency": "monthly", "start": TODAY.isoformat(), "price": "300.00", "payments": 3}, today=TODAY)
+    recurring_service.post_due(session, owner, rule.id, today=TODAY)
+    recurring_service.delete_rule(session, owner, rule.id)
+    account_service.set_bills(session, owner, card.id, [{"due": "2026-10-15", "amount": "8280.76"}], today=TODAY)
+    assert all(b.from_plans == Decimal("0.00") for b in bills_of(session, owner).values())
+
+
 # ------------------------------------------------------------------ what the bills hold, and what they do not (2026-09-19)
 
 
