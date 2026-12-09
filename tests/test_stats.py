@@ -7,6 +7,7 @@ comparing a 31-day month against the last 31 days instead of the month before,
 and a forecast that multiplies a rounding error by thirty.
 """
 
+import os
 import time
 from datetime import date
 from decimal import Decimal
@@ -280,4 +281,6 @@ def test_a_year_of_data_stays_fast_when_warm(session, owner, books):
     elapsed_ms = (time.perf_counter() - started) * 1000
     print(f"year overview over {result.totals.transaction_count} transactions: elapsed_ms={elapsed_ms:.0f}")
     assert result.totals.transaction_count == 3650
-    assert elapsed_ms < 250  # generous for a loaded CI box; the printed figure is the one to read
+    # The printed figure is the one to read. GitHub's shared runners measured ~4x
+    # a dev PC (334 ms vs 84 ms, 2026-12-09), so CI only catches an order-of-magnitude slip.
+    assert elapsed_ms < (1000 if os.environ.get("CI") else 250)
