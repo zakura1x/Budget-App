@@ -1,0 +1,38 @@
+# Push a tag (git tag v1.4.0 && git push origin v1.4.0) or run it by hand:
+# CI runs first, then scripts/make_release.py zips the commit and the zip is
+# attached to a GitHub Release (tags) or kept as a workflow artifact (by hand).
+#
+# Deploying stays manual: the IIS host is on the company network, out of
+# GitHub's reach. Download the zip and follow misc/DEPLOY.md - and never
+# replace the server's .env, uploads/, backups/ or logs/.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  zip:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to create the GitHub Release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python scripts/make_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zbdgt-release
+          path: release/*.zip
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/*.zip --title "$GITHUB_REF_NAME" --generate-notes

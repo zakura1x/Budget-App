@@ -16,3 +16,6 @@ CLAUDE.md export-ignore
 # Screenshots of each phase's changes (made-up local data): kept in the repository and
 # on GitHub, but the server has no use for them, so they stay out of the release zip.
 misc/archive/screenshots/** export-ignore
+
+# CI workflows run on GitHub, not on the server.
+.github/** export-ignore

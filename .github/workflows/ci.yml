@@ -1,0 +1,62 @@
+# Every push and pull request: the backend tests, a lint for real bugs, and the
+# frontend checked and rebuilt. release.yml runs this first, so nothing that
+# fails here is ever zipped for the server.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      # pyodbc needs the unixODBC library to import; no SQL Server is reached -
+      # tests marked `db` are skipped without ZBDGT_DB_TESTS=1, and conftest
+      # points DB_SERVER at an invalid host and sets throwaway keys.
+      - run: sudo apt-get update && sudo apt-get install -y unixodbc
+      - run: pip install -r requirements.txt
+      # E9 + F only: syntax errors and undefined/unused names. The full default
+      # rule set reports thousands of style findings the code predates.
+      - run: ruff check --isolated --select E9,F app tests
+      - run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build   # tsc --noEmit, then Vite into app/web/static/dist
+      # Invariant 9: the server serves the COMMITTED bundle and has no npm, so a
+      # source change committed without its rebuild would never reach users.
+      # -w: a Windows build writes dist/index.html with CRLF (its source is
+      # checked out CRLF there); the hashed JS/CSS are byte-identical either way.
+      - name: Committed bundle matches the source
+        working-directory: .
+        run: |
+          # --stat, not --name-only: --name-only ignores -w.
+          stale="$(git diff -w --stat -- app/web/static/dist; git ls-files --others --exclude-standard -- app/web/static/dist)"
+          if [ -n "$stale" ]; then
+            echo "$stale"
+            echo "::error::app/web/static/dist is out of date - run 'npm run build' in frontend/ and commit it."
+            exit 1
+          fi

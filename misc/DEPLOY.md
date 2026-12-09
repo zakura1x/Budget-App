@@ -45,6 +45,14 @@ git add -A && git commit
 python scripts/make_release.py      # -> release\zbdgt-<commit>.zip
 ```
 
+Or let GitHub build it (`.github/workflows/`): every push to `main` runs CI —
+pytest, a ruff check for real bugs, the frontend tests and a rebuild that fails
+if the committed `dist/` is stale. Push a tag (`git tag v1.2.0`, then
+`git push origin v1.2.0`) and the Release workflow runs CI, then attaches the
+same zip to a GitHub Release; *Actions → Release → Run workflow* builds one as
+an artifact without a tag. Copying it to the server stays manual — the host is
+out of GitHub's reach.
+
 `make_release.py` refuses while anything is uncommitted — an uncommitted edit
 would silently not be in the zip. The zip is `git archive` of HEAD, so it can
 never carry `.env`, `uploads/`, `backups/`, `logs/`, `.venv/` or
