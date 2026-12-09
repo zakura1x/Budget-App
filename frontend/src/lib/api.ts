@@ -72,14 +72,18 @@ export function refreshSession(): Promise<boolean> {
 }
 
 function rawFetch(path: string, { method = 'GET', body, raw, headers, signal }: RequestOptions): Promise<Response> {
+  // The production IIS lets only GET and POST through, so PUT/PATCH/DELETE go
+  // out as POST and the server's MethodOverrideMiddleware restores the verb.
+  const tunnelled = method !== 'GET' && method !== 'POST';
   return fetch(`${API_PREFIX}${path}`, {
-    method,
+    method: tunnelled ? 'POST' : method,
     signal,
     credentials: 'include',
     cache: 'no-store',
     headers: {
       Accept: 'application/json, application/problem+json',
       'X-Requested-With': 'fetch',
+      ...(tunnelled ? { 'X-HTTP-Method-Override': method } : {}),
       ...(raw !== undefined ? { 'Content-Type': 'application/octet-stream' } : {}),
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...headers,

@@ -237,6 +237,7 @@ additive and the older code ignores it. Ask the DB owner before either.
 | Reset emails never arrive | `logs\app.jsonl` says "Email could not be sent" with the reason; check the Gmail App Password |
 | No **Assistant** row under More | `AI_ENABLED` is `False`, or `AI_ALLOWED_USER_IDS` is not blank and names other accounts |
 | Every reply says **"Answered straight from your figures"** | The model is not answering; the figures are still right. Admin → *Check the connection* names which half failed — see `misc/how-to-run.txt`, *THE AI ASSISTANT* |
+| **405 / 404 on edit or delete** | The host refuses PUT/PATCH/DELETE (WebDAV or request filtering). Since 2026-12-09 the browser sends them as POST with `X-HTTP-Method-Override` and `app/core/middleware/method_override.py` restores the verb, so only GET and POST ever reach IIS. A stale browser bundle still sends the old verbs — reload once |
 | **"The assistant is busy"** | More than `AI_MAX_CONCURRENT_CALLS` questions were in flight for longer than `AI_QUEUE_WAIT_SECONDS`. Usually IBM answering slowly; it clears by itself |
 
 Logs: `logs\uvicorn.log` (startup and crashes) and `logs\app.jsonl` (one line

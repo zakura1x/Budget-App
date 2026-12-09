@@ -39,6 +39,7 @@ from app.core.crypto.self_test import run_self_test  # noqa: E402
 from app.core.exceptions import setup_exception_handlers  # noqa: E402
 from app.core.middleware.auth_middleware import AuthMiddleware  # noqa: E402
 from app.core.middleware.logging_middleware import LoggingMiddleware  # noqa: E402
+from app.core.middleware.method_override import MethodOverrideMiddleware  # noqa: E402
 from app.core.middleware.rate_limit import RateLimitMiddleware  # noqa: E402
 from app.core.middleware.security_headers import SecurityHeadersMiddleware  # noqa: E402
 from app.db.connection import check_database, dispose_engine  # noqa: E402
@@ -101,6 +102,9 @@ app.add_middleware(
     csp_exempt_paths=(f"{settings.API_PREFIX}/docs", f"{settings.API_PREFIX}/openapi.json") if docs_enabled else (),
     worker_paths=(f"{settings.BASE_URL_CLEAN}/sw.js",),
 )
+# Outside everything but CORS: IIS only lets GET/POST through, so the real verb
+# (X-HTTP-Method-Override) is restored before any other middleware reads it.
+app.add_middleware(MethodOverrideMiddleware)
 if not settings.is_production:
     # Only the Vite dev server needs this. In production the bundle and the API
     # share an origin and CORS does not apply.
@@ -109,7 +113,7 @@ if not settings.is_production:
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Requested-With"],
+        allow_headers=["Content-Type", "X-Requested-With", "X-HTTP-Method-Override"],
     )
 
 setup_exception_handlers(app)
